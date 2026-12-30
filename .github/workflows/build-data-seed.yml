@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   data-seed:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
 
     steps:
@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: TongHuaQWQ/UniXNU
-          ref: macos
+          ref: daafee36c6f16d3d0734cf403170e074755ea6cb
           path: UniXNU
           submodules: recursive
 
@@ -65,7 +65,7 @@ jobs:
         working-directory: UniXNU
         run: |
           set -euo pipefail
-          ./unixnu ipsw fetch OS -D ../UniXNU-uke | tee /tmp/os-member.txt
+          ./unixnu ipsw fetch OS -D ../UniXNU-uke --local-module soc:sm7675=../UniXNU-sm7675-common | tee /tmp/os-member.txt
 
       - name: Build the ${{ inputs.data_gib || '192' }} GiB macOS Data seed
         working-directory: UniXNU
