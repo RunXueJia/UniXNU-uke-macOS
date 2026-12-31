@@ -47,6 +47,7 @@ def check_source_contracts():
 def check_scripts_and_lf():
     helper_paths = [
         ROOT / 'tools/dualboot/uke-switch-slot.sh',
+        ROOT / 'tools/dualboot/uke-install-switch-app.sh',
         ROOT / 'tools/dualboot/android-boot-macos.sh',
     ]
     for path in helper_paths:

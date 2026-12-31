@@ -88,6 +88,9 @@ $$\text{目标分区容量} \ge \text{SHNGROOT}(\approx 17\text{ GiB}) + \text{D
 
 ### 步骤 4：刷入 Slot B 与二分区（全程不触碰 Slot A）
 
+> [!CAUTION]
+> **刷写 `boot_b` 请务必使用 `fastboot flash boot_b`**（切勿用 `dd` 仅覆盖前 2.5 MiB）。若此前 `boot_b` 存在带 96 MiB 末尾 `AVBf` Footer 的原厂内核或 WOA `Mu-uke-avb.img`，局部 `dd` 会残留旧 `AVBf` 指针，导致 ABL 验签报错并把 Slot B 标为 `slot-unbootable:b: yes` 自动回退回 Slot A。
+
 ```sh
 # 1. 成对刷入 Slot B 引导与内核 payload（绝不刷 boot_a / vendor_boot_a）
 fastboot flash boot_b        boot-uke-unified.img
@@ -112,14 +115,18 @@ sysctl kern.unixnu_ota_slots                 # 确认包含 active=b target=a ..
 ## 4. 双系统一键互切
 
 ### macOS（Slot B）→ Android（Slot A）
-将仓库中的 `tools/dualboot/uke-switch-slot.sh` 复制到 `/usr/local/bin/uke-switch-slot` 并赋权：
-```sh
-sudo install -m 755 tools/dualboot/uke-switch-slot.sh /usr/local/bin/uke-switch-slot
-# 仅查看槽位状态（不重启）
-sudo uke-switch-slot --dry-run
-# 切回 Android 并重启
-sudo uke-switch-slot
-```
+- **命令行方式**：将仓库中的 `tools/dualboot/uke-switch-slot.sh` 复制到 `/usr/local/bin/uke-switch-slot` 并赋权：
+  ```sh
+  sudo install -m 755 tools/dualboot/uke-switch-slot.sh /usr/local/bin/uke-switch-slot
+  # 仅查看槽位状态（不重启）
+  sudo uke-switch-slot --dry-run
+  # 切回 Android 并重启
+  sudo uke-switch-slot
+  ```
+- **桌面一键图标方式（免终端 / 免实体键盘）**：运行 `tools/dualboot/uke-install-switch-app.sh`（或随 `gpuaddon` `LaunchDaemon` 启动，脚本仅在 `ota-dualboot=1` 时生效），会在 `/Applications` 与当前用户桌面生成 **`SwitchToAndroid.app`**，双击确认即可无密码调用 `uke-switch-slot --yes` 切回 Slot A 并重启：
+  ```sh
+  sudo sh tools/dualboot/uke-install-switch-app.sh
+  ```
 
 ### Android（Slot A，需 Root / KernelSU）→ macOS（Slot B）
 将 `tools/dualboot/android-boot-macos.sh` 推送至平板并执行（脚本会先核验 `boot_b`、`vendor_boot_b` 和 `macos` 分区魔数，全部合法才切槽）：
@@ -127,6 +134,7 @@ sudo uke-switch-slot
 adb shell "su -c 'sh /data/local/tmp/android-boot-macos.sh --part=macos --dry-run'"
 adb shell "su -c 'sh /data/local/tmp/android-boot-macos.sh --part=macos'"
 ```
+*(若设备安装了支持 A/B 槽位切换的第三方 Recovery，也可直接在 Recovery 重启菜单中切换 Slot A / Slot B。)*
 
 ### 应急 Fastboot 切回 Android（免重新刷机）
 任何时候在 Fastboot 模式下只需两行命令即可无损回到 Android：
@@ -139,7 +147,10 @@ fastboot reboot
 
 ## 5. 双系统常见体验与排障注意事项
 
-1. **读取二分区尾部 32 MiB 持久内核日志**：
+1. **首启参数与 256 GB UFS 4.0 / Wi-Fi 要点**：
+   - 参考 `docs/BRINGUP-MACOS27-UKE-20261219.md`：256 GB 机型建议保留 `gpu-metal=2 native-ufs-mcq=0 -v -uketextconsole`，并移除 `bluetooth=1`（防止内核在挂载后硬卡死）；
+   - 自组装 `kernel.macho.gpuaddon` 时，若需 macOS 正常扫描/连接 Wi-Fi，需同时打包 16K 签名版 `bin/unixnu-wpa_supplicant`（并将 CDHash 写入 `kernel.macho.trustcache`）、`etc/wifi/wpa_supplicant.conf` 与 `Library/LaunchDaemons/org.unixnu.wifi.supplicant.plist`。
+2. **读取二分区尾部 32 MiB 持久内核日志**：
    双系统下 `UkeLastLog` 写在目标二分区（而非 Android `userdata`）末尾 32 MiB。在 Android（Root）或 TWRP 中直接导出即可，**无需刷回原厂 boot**：
    ```sh
    adb shell 'size=$(blockdev --getsz /dev/block/by-name/macos); \
@@ -148,11 +159,11 @@ fastboot reboot
    adb pull /tmp/ukelog.bin ukelog-latest.bin
    python3 tools/decode-ukelog.py ukelog-latest.bin -o boot-latest.log
    ```
-2. **后续更新 macOS 内核**：
+3. **后续更新 macOS 内核**：
    因为开启了 `ota-dualboot=1`，在 macOS 内不允许通过 `kern.unixnu_ota_flash` 写入非活动槽位（Slot A）。更新内核或 `NativeAdrenoMetalV2` 时，请切回 Android 或进入 Fastboot，将重打包好的镜像直接刷回 **`boot_b` / `vendor_boot_b`**，确保 `boot_a` / `vendor_boot_a` 永不被覆盖。
-3. **系统时间（RTC）同步**：
+4. **系统时间（RTC）同步**：
    Android/Linux 与 macOS 均默认将硬件 RTC 按 **UTC** 解释，两者共存通常不会出现 8 小时时差；若未来与 Windows 共存，请在 Windows 中配置 `HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation\RealTimeIsUniversal = 1 (DWORD)`。
-4. **蓝牙配对共享**：
+5. **蓝牙配对共享**：
    WCN6750 蓝牙硬件 MAC 在双系统下相同，但 Android 与 macOS 各自独立保存配对 LinkKey。同一蓝牙耳机/键鼠在另一系统重新配对后会覆盖设备端密钥；如需高频切换，建议对支持多设备记忆的蓝牙外设使用不同通道，或参考系统蓝牙 LinkKey 同步方法保持密钥一致。
-5. **休眠与快速启动**：
+6. **休眠与快速启动**：
    切换系统前请执行正常关机或重启（勿在休眠状态强行跨槽切换），避免未刷盘缓存引发文件系统不一致。
