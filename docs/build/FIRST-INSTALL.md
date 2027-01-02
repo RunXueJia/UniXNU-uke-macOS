@@ -18,7 +18,7 @@
 
 通过个人 Fork 上的 GitHub Actions，或在本地用 `./unixnu` 构建：
 
-- **统一 16K UEFI（`boot.img`）**：运行 `build-uefi.yml`（从官方小米 CDN 流式获取 DXE 二进制，产出 8G/12G 统一的 `boot-uke-unified.img`）。
+- **16K UEFI（`boot.img`）**：运行 `build-uefi.yml`。8 GB / 12 GB 保持默认，16 GB 打开 [`ram_16gb`](MEMORY-8G-12G.md#16-gb-机型)。流程从官方小米 CDN 提取 DXE 二进制，产出 `boot-uke-unified.img`。
 - **16K 内核（`kernel.macho`）**：运行 `build-kernel-linux.yml`（`defconfig=uke-macos_defconfig`，`ram_sku=auto`，约 8 分钟，零 macOS 排队）。
 - **GPU 插件（`NativeAdrenoMetalV2.bundle`）**：运行 `build-nativemetal-v2.yml`（`ubuntu-latest` 纯 Linux 构建，产出 `uke-nativemetal-v2`）。
 - **Root 与 APFS Data Seed（`userdata`）**：

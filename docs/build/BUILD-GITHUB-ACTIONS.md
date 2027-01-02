@@ -32,14 +32,14 @@
 ## Step 1：按顺序触发云端工作流（在你的 Fork → Actions）
 
 先确认用户设备规格（**AI 必须先问清楚**）：
-- 内存容量：`8 GB` 还是 `12 GB`？（**通用单内核自动适配**，无需改 `board.toml`）
+- 内存容量：`8 GB`、`12 GB` 或 `16 GB`？（共用同一份内核，16 GB 机型选择对应的 UEFI 构建配置）
 - 存储容量：`128 GB`（UFS 3.1）还是 `256 GB / 512 GB`（UFS 4.0）？（决定 `data_gib` 大小！）
 
 按顺序运行以下工作流：
 
 | 顺序 | 工作流文件 | 推荐参数（勿乱改） | 产出 Artifact | 耗时 |
 | --- | --- | --- | --- | --- |
-| 1 | **`build-uefi.yml`** | 保持默认（自动流式提小米 CDN DXE） | `uke-uefi`（8G/12G 统一 16K `boot-uke-unified.img`） | ~4 min |
+| 1 | **`build-uefi.yml`** | 8 GB / 12 GB 保持默认，16 GB 打开 [`ram_16gb`](MEMORY-8G-12G.md#16-gb-机型) | `uke-uefi`（`boot-uke-unified.img`） | ~4 min |
 | 2 | **`build-kernel-linux.yml`**（🌟 主推） | `defconfig=uke-macos_defconfig`<br>`core_repository=TongHuaQWQ/UniXNU`<br>`core_ref=macos`<br>`skip_prelink=false`<br>`ram_sku=auto`<br>`include_apple_auth_store=false` | `uke-kernel-min-linux`（`kernel.macho` + `.sha256`） | **~8 min** |
 | 3 | **`build-nativemetal-v2.yml`**（`ubuntu-latest`） | 留空默认（自动锁定 `feeds.toml` 的 A732 V3b + PR #102） | `uke-nativemetal-v2`（`NativeAdrenoMetalV2.bundle`） | ~10 min（冷工具链首次更长） |
 | 4 | **`build-data-seed.yml`**（`ubuntu-latest`，仅首次装机需要） | **8+128 GB 必须填 `data_gib=80`**<br>**256 GB 填 `data_gib=192`**<br>**512 GB 填 `data_gib=400`**<br>`volume_uuid=BB2462E2-040E-4F82-9C69-CACB7A872551` | `uke-macos-data-seed-<size>g`（`data.dbr`） | ~7 min（首次含 OS 下载/解密） |
